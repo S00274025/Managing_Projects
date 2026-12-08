@@ -1,5 +1,6 @@
 
 import dotenv from "dotenv";
+import { SignOptions } from "jsonwebtoken";
 
 dotenv.config();
 
@@ -21,7 +22,9 @@ if (!jwtSecret) {
 
 const JWT_SECRET: string = jwtSecret;
 
+const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || "1d") as SignOptions["expiresIn"];
+
 
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:4200";
 
-export { PORT, MONGODB_URI, JWT_SECRET, CLIENT_URL };
+export { PORT, MONGODB_URI, JWT_SECRET, JWT_EXPIRES_IN, CLIENT_URL };

@@ -3,7 +3,7 @@ import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { User } from "../models/User";
-import { JWT_SECRET } from "../config/env";
+import { JWT_SECRET, JWT_EXPIRES_IN } from "../config/env";
 
 export const register = async (
   req: Request,
@@ -86,13 +86,11 @@ export const login = async (
       return;
     }
 
-        const secret: string = JWT_SECRET;
-
-        const token = jwt.sign(
-         { userId: user._id.toString() },
-         secret,
-         { expiresIn: "1d" }
-        );
+    const token = jwt.sign(
+      { userId: user._id.toString() },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
 
     res.status(200).json({
       message: "Login successful",
