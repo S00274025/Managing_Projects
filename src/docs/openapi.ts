@@ -184,7 +184,7 @@ export const openapiDocument = {
               },
             },
           },
-          "409": { description: "Email already exists, if handled by the API" },
+          "409": { description: "A user with this email already exists" },
         },
       },
     },
@@ -234,22 +234,6 @@ export const openapiDocument = {
         responses: {
           "200": { description: "Users returned successfully" },
           "401": { description: "Authentication required" },
-        },
-      },
-      post: {
-        tags: ["Users"],
-        summary: "Create a user",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/UserInput" },
-            },
-          },
-        },
-        responses: {
-          "201": { description: "User created" },
-          "400": { description: "Validation failed" },
         },
       },
     },
