@@ -1,24 +1,74 @@
-
 @baseUrl = http://localhost:3000
-@token =eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2YWM5NTVmM2U5YTU0ZmEzNWFmZWNiOTkiLCJpYXQiOjE3OTE3NTA4MDMsImV4cCI6MTc5MTgzNzIwM30.1jA92gKGxMge4ZS9B_ZC9sErrCPdX7ZSQjzNNLAEt2o
-@userId = 6ac955f3e9a54fa35afecb99
-@projectId =6acbf2d107ec6969c1e9bf6f
-@taskId = 6acbf2e007ec6969c1e9bf70
 
-### 1. API health check
+# Run "npm run seed" first. It creates these two users.
+# Send the two login requests (A1 and A2) before the others:
+# the tokens below are read from their responses.
+@aliceToken = {{loginAlice.response.body.token}}
+@aliceId = {{loginAlice.response.body.user.id}}
+@bobToken = {{loginBob.response.body.token}}
+@bobId = {{loginBob.response.body.user.id}}
+@projectId = {{createProject.response.body._id}}
+@taskId = {{createTask.response.body._id}}
+
+### 0. API health check
 GET {{baseUrl}}/
 
-### 2. Register a new user
+
+############################################################
+# AUTHENTICATION
+############################################################
+
+### A1. Login as Alice (expect 200 and a token)
+# @name loginAlice
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "Password123"
+}
+
+### A2. Login as Bob (expect 200 and a token)
+# @name loginBob
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "bob@example.com",
+  "password": "Password123"
+}
+
+### A3. Login with the wrong password (expect 401)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice@example.com",
+  "password": "WrongPassword"
+}
+
+### A4. Protected route with NO token (expect 401)
+GET {{baseUrl}}/api/auth/me
+
+### A5. Protected route with a VALID token (expect 200)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{aliceToken}}
+
+### A6. Protected route with a broken token (expect 401)
+GET {{baseUrl}}/api/projects
+Authorization: Bearer not-a-real-token
+
+### A7. Register with an email that already exists (expect 409)
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
-  "name": "REST Test User",
-  "email": "rest-test-2026@example.com",
-  "password": "TestPassword123"
+  "name": "Alice Again",
+  "email": "alice@example.com",
+  "password": "Password123"
 }
 
-### 3. Register with invalid data - should fail
+### A8. Register with invalid data (expect 400)
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
@@ -28,119 +78,162 @@ Content-Type: application/json
   "password": "123"
 }
 
-### 4. Login
-POST {{baseUrl}}/api/auth/login
+### A9. Register a new user (expect 201 the first time, 409 after that)
+POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
 {
+  "name": "REST Test User",
   "email": "rest-test-2026@example.com",
   "password": "TestPassword123"
 }
 
-### 5. Get current user - requires JWT
-GET {{baseUrl}}/api/auth/me
-Authorization: Bearer {{token}}
 
-### 6. Get current user without token - should fail
-GET {{baseUrl}}/api/auth/me
+############################################################
+# PROJECTS (as Alice)
+############################################################
 
-### 7. Get all projects
+### P1. Get my projects (only ones I own or am a member of)
 GET {{baseUrl}}/api/projects
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 
-### 8. Create project
+### P2. Search projects by name (case insensitive)
+GET {{baseUrl}}/api/projects?search=college
+Authorization: Bearer {{aliceToken}}
+
+### P3. Create a project (expect 201, owner is taken from the token)
+# @name createProject
 POST {{baseUrl}}/api/projects
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "name": "REST Client Test Project",
-  "description": "Project created using requests.http",
-  "owner": "{{userId}}"
+  "description": "Project created using requests.http"
 }
 
-### 9. Create project with invalid data - should fail
+### P4. Create a project with invalid data (expect 400)
 POST {{baseUrl}}/api/projects
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "name": "",
-  "description": "Invalid project",
-  "owner": "wrong-id"
+  "description": "Invalid project"
 }
 
-### 10. Get project by ID
+### P5. Get the project by ID (expect 200)
 GET {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 
-### 11. Update project
+### P6. Update the project with PATCH (expect 200)
 PATCH {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "name": "Updated REST Client Project"
 }
 
-### 12. Update nonexistent project - should fail
-PATCH {{baseUrl}}/api/projects/507f1f77bcf86cd799439011
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "name": "Does not exist"
-}
-
-### 12a. Replace project (PUT) - all fields must be sent
+### P7. Replace the project with PUT - all fields must be sent (expect 200)
 PUT {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "name": "Replaced REST Client Project",
   "description": "Full update using PUT",
-  "members": ["{{userId}}"]
+  "members": []
 }
 
-### 12c. Add members to project (PATCH)
-PATCH {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "members": ["{{userId}}"]
-}
-
-### 12d. Add a member that does not exist - should fail (404)
-PATCH {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "members": ["507f1f77bcf86cd799439011"]
-}
-
-### 12b. Replace project with a missing field - should fail (400)
+### P8. PUT with a missing field (expect 400)
 PUT {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "name": "Only the name is sent"
 }
 
-### 13. Delete project
+### P9. Add a member that does not exist (expect 404)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "members": ["507f1f77bcf86cd799439011"]
+}
+
+### P10. Update a project that does not exist (expect 404)
+PATCH {{baseUrl}}/api/projects/507f1f77bcf86cd799439011
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "name": "Does not exist"
+}
+
+
+############################################################
+# AUTHORISATION - Bob is NOT a member of Alice's new project
+############################################################
+
+### Z1. Bob tries to open Alice's project (expect 403)
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{bobToken}}
+
+### Z2. Bob tries to change Alice's project (expect 403)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{bobToken}}
+Content-Type: application/json
+
+{
+  "name": "Bob was here"
+}
+
+### Z3. Bob tries to delete Alice's project (expect 403)
 DELETE {{baseUrl}}/api/projects/{{projectId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{bobToken}}
 
-### 14. Get all tasks
+### Z4. Alice adds Bob as a member (expect 200)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "members": ["{{bobId}}"]
+}
+
+### Z5. Now Bob can open the project (expect 200)
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{bobToken}}
+
+### Z6. But Bob still cannot change it - only the owner can (expect 403)
+PATCH {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{bobToken}}
+Content-Type: application/json
+
+{
+  "name": "Bob was here"
+}
+
+
+############################################################
+# TASKS
+############################################################
+
+### T1. Get all tasks I can see
 GET {{baseUrl}}/api/tasks
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 
-### 15. Create task
+### T2. Filter tasks by status
+GET {{baseUrl}}/api/tasks?status=in_progress
+Authorization: Bearer {{aliceToken}}
+
+### T3. Create a task (expect 201)
+# @name createTask
 POST {{baseUrl}}/api/tasks
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
@@ -148,12 +241,13 @@ Content-Type: application/json
   "description": "Verify task creation",
   "status": "todo",
   "priority": "high",
-  "project": "{{projectId}}"
+  "project": "{{projectId}}",
+  "assignedTo": "{{bobId}}"
 }
 
-### 16. Create task with invalid data - should fail
+### T4. Create a task with invalid data (expect 400)
 POST {{baseUrl}}/api/tasks
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
@@ -163,32 +257,26 @@ Content-Type: application/json
   "project": "wrong-id"
 }
 
-### 17. Get task by ID
+### T5. Get the task by ID (expect 200)
 GET {{baseUrl}}/api/tasks/{{taskId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 
-### 18. Update task
+### T6. Get tasks for one project
+GET {{baseUrl}}/api/tasks?project={{projectId}}
+Authorization: Bearer {{aliceToken}}
+
+### T7. Update the task with PATCH - Bob is a member so he can (expect 200)
 PATCH {{baseUrl}}/api/tasks/{{taskId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{bobToken}}
 Content-Type: application/json
 
 {
-  "title": "Updated task title",
   "status": "in_progress"
 }
 
-### 19. Update nonexistent task - should fail
-PATCH {{baseUrl}}/api/tasks/507f1f77bcf86cd799439011
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "title": "Does not exist"
-}
-
-### 19a. Replace task (PUT) - all fields must be sent, use null for "none"
+### T8. Replace the task with PUT - use null for "none" (expect 200)
 PUT {{baseUrl}}/api/tasks/{{taskId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
@@ -198,42 +286,36 @@ Content-Type: application/json
   "priority": "low",
   "project": "{{projectId}}",
   "assignedTo": null,
-  "dueDate": "2026-12-31T00:00:00.000Z"
+  "dueDate": "2026-12-31T12:00:00.000Z"
 }
 
-### 19b. Replace task with missing fields - should fail (400)
+### T9. PUT with missing fields (expect 400)
 PUT {{baseUrl}}/api/tasks/{{taskId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 Content-Type: application/json
 
 {
   "title": "Only the title is sent"
 }
 
-### 20. Delete task
+### T10. Update a task that does not exist (expect 404)
+PATCH {{baseUrl}}/api/tasks/507f1f77bcf86cd799439011
+Authorization: Bearer {{aliceToken}}
+Content-Type: application/json
+
+{
+  "title": "Does not exist"
+}
+
+### T11. Delete the task (expect 200)
 DELETE {{baseUrl}}/api/tasks/{{taskId}}
-Authorization: Bearer {{token}}
+Authorization: Bearer {{aliceToken}}
 
-### Part 2: search projects by name (case insensitive)
-GET {{baseUrl}}/api/projects?search=rest
-Authorization: Bearer {{token}}
 
-### Part 2: create project without owner - owner is taken from the token
-POST {{baseUrl}}/api/projects
-Authorization: Bearer {{token}}
-Content-Type: application/json
+############################################################
+# CLEAN UP
+############################################################
 
-{
-  "name": "Project with owner from token"
-}
-
-### Part 2: create task with invalid priority - should fail Zod validation (400)
-POST {{baseUrl}}/api/tasks
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "title": "Bad task",
-  "project": "{{projectId}}",
-  "priority": "urgent"
-}
+### C1. Delete the project - also deletes its tasks (expect 204)
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{aliceToken}}
